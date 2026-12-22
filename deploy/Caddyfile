@@ -1,0 +1,25 @@
+# One origin for the whole app: no CORS preflights, one certificate.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API, real-time chat and API docs go to the gateway (WebSockets are proxied as-is).
+	@gateway path /api/* /socket.io/* /docs /docs/* /health
+	handle @gateway {
+		reverse_proxy gateway:5000
+	}
+
+	# Everything else is the single-page app.
+	handle {
+		reverse_proxy client:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

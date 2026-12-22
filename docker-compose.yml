@@ -14,6 +14,8 @@ x-service-defaults: &service-defaults
   # keeps local conveniences such as printing OTP emails when SMTP is not set.
   environment: &common-env
     NODE_ENV: ${NODE_ENV:-development}
+    # JSON logs on stdout; every line carries the service name and request id.
+    LOG_LEVEL: ${LOG_LEVEL:-info}
 
 services:
   mongo:
@@ -106,6 +108,7 @@ services:
       <<: *common-env
       PORT: 5000
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
       USER_SERVICE_ADDR: user-service:50001
       AUTH_SERVICE_ADDR: auth-service:50002
       RIDE_SERVICE_ADDR: ride-service:50003

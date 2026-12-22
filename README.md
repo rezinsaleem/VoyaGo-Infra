@@ -1,5 +1,7 @@
 # VoyaGo
 
+[![CI](https://github.com/rezinsaleem/VoyaGo-Infra/actions/workflows/ci.yml/badge.svg)](https://github.com/rezinsaleem/VoyaGo-Infra/actions/workflows/ci.yml)
+
 VoyaGo is a carpooling platform. Drivers publish rides, passengers search for them by
 route and date, book seats and pay online, and the two sides chat in real time. Admins
 verify user IDs and moderate users and rides.
@@ -108,7 +110,51 @@ flowchart LR
   Responses never include ID documents, and only the driver sees passengers' phone
   numbers. Passwords, tokens and OTPs are never logged.
 - **Rate limits.** Login, OTP, reset and refresh endpoints allow 20 requests per IP per
-  15 minutes (configurable).
+  15 minutes (configurable). Behind a proxy, `TRUST_PROXY` makes the limit apply per
+  client rather than to the proxy.
+- **No internals in errors.** Failed downstream calls map to an HTTP status, and only a
+  service's own validation message reaches the browser, never addresses or stack traces.
+
+## Observability
+
+- **Structured logs.** Every service writes JSON lines (pino) with its `service` name.
+  Secrets (passwords, tokens, OTPs, reset tokens, payment signatures, auth headers) are
+  redacted by the logger itself, not by convention.
+- **Request tracing.** The gateway assigns each request an id (or keeps a valid incoming
+  `X-Request-Id`), returns it in the response, and forwards it as gRPC metadata. Each
+  service logs every RPC with that id, its status code and duration, so one user action
+  can be followed across all services with a single `grep`. Socket.IO events get their
+  own ids too.
+
+```text
+{"service":"api-gateway","requestId":"6f1c…","userId":"65f0…","req":{"method":"POST","url":"/api/ride/paymentSuccess/65f1…"},"res":{"statusCode":200},"responseTime":84,"msg":"request completed"}
+{"service":"ride-service","requestId":"6f1c…","rpc":"PaymentSuccess","durationMs":61.2,"msg":"PaymentSuccess ok"}
+```
+
+## Testing and CI
+
+Every backend repo runs the same CI on GitHub Actions: type check, lint, format check,
+tests, build, and a Docker image build (the client: lint, type check, build, image). Integration tests run against real MongoDB and Redis
+service containers, not mocks, because the properties that matter most are database
+behaviour:
+
+| Repo | What the tests prove |
+| --- | --- |
+| Ride | 10 concurrent bookings for the last seat produce exactly one booking; a replayed payment is a no-op; the wallet ledger stays correct under concurrent replays; geo search radius, day and status filters |
+| User | OTPs are single-use, purpose-bound, expire, and lock after 5 attempts; reset tokens are hashed and single-use; login doesn't reveal which emails exist |
+| Auth | An access token can't be used as a refresh token or the reverse; expiry, roles, rotation |
+| Chat | Cursor pagination never skips or repeats messages, even with identical timestamps; unread counts |
+| Gateway | Forged payment signatures and payments for another booking are rejected; ownership checks; no internal errors leak; the OpenAPI spec documents every route |
+
+This repo's CI checks the stack as a whole: it checks out all seven repos, verifies the
+gateway's proto copies match the services', and validates both Compose files. It also runs
+weekly to catch drift.
+
+## API reference
+
+The gateway serves an OpenAPI 3.1 spec with Swagger UI at
+[`/docs`](http://localhost:5000/docs) (spec at `/docs/openapi.json`), including the
+Socket.IO chat events.
 
 ## Quick start
 
@@ -137,6 +183,7 @@ docker compose up --build
 |---|---|
 | http://localhost:5173 | Web client |
 | http://localhost:5000/health | Gateway health check |
+| http://localhost:5000/docs | API reference (Swagger UI) |
 
 Without SMTP credentials, OTP emails are printed to the User Service log instead of being
 sent:
@@ -156,8 +203,14 @@ npm install
 npm run dev          # tsx watch mode
 ```
 
-Every backend repo has the same scripts: `dev`, `build`, `start`, `typecheck`, `lint` and
-`format`.
+Every backend repo has the same scripts: `dev`, `build`, `start`, `typecheck`, `lint`,
+`format` and `test`.
+
+## Deployment
+
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers running the stack on one host with
+automatic HTTPS (`docker-compose.prod.yml` plus Caddy): configuration, logs, updates,
+backups, a security checklist, and what to change when one host isn't enough.
 
 ## Roadmap
 
@@ -170,6 +223,8 @@ The project is being brought from prototype to production quality in phases.
       flow, verified Google sign-in (see [Security model](#security-model)).
 - [x] **Phase 3: Features.** Geo-indexed ride search, retry-safe wallet ledger,
       persistent real-time chat (rooms, acknowledgements, read receipts, typing, paging).
-- [ ] **Phase 4: Engineering quality.** Unit and integration tests (Testcontainers),
-      GitHub Actions CI, structured logging with request IDs, OpenAPI docs, a deployed demo.
+- [x] **Phase 4: Engineering quality.** Unit and integration tests against real
+      MongoDB and Redis, GitHub Actions CI in every repo, structured logging with request
+      tracing across services, OpenAPI docs, production Compose setup and deployment guide.
+- [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [ ] **Phase 5: Client.** Typed API layer, state cleanup, code splitting, accessibility.

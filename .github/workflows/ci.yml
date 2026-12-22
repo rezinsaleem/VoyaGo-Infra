@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   stack:
-    name: Protos in sync, Compose file valid
+    name: Protos in sync, Compose files valid
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,8 +38,9 @@ jobs:
       - name: Gateway proto copies match the owning services
         run: VoyaGo-Infra/scripts/check-protos.sh
 
-      - name: docker compose config
+      - name: Compose files (dev and production) are valid
         working-directory: VoyaGo-Infra
         run: |
           cp .env.example .env
           docker compose config --quiet
+          DOMAIN=voyago.example.com docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet

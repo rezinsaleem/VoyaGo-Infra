@@ -1,0 +1,65 @@
+# Production overrides for a single host. Use together with the base file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Caddy is the only thing exposed: it terminates TLS (certificates are issued
+# automatically for $DOMAIN) and routes /api, /socket.io and /docs to the gateway,
+# everything else to the web client. See docs/DEPLOYMENT.md.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      gateway:
+        condition: service_healthy
+      client:
+        condition: service_started
+
+  # Nothing below is reachable from outside except through Caddy.
+  mongo:
+    ports: !reset []
+  redis:
+    ports: !reset []
+
+  user-service:
+    environment:
+      NODE_ENV: production
+  auth-service:
+    environment:
+      NODE_ENV: production
+  ride-service:
+    environment:
+      NODE_ENV: production
+  chat-service:
+    environment:
+      NODE_ENV: production
+
+  gateway:
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      CORS_ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
+      TRUST_PROXY: 1 # Caddy
+
+  client:
+    ports: !reset []
+    build:
+      args:
+        # Same origin as the site: Caddy routes these paths to the gateway.
+        VITE_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}/api
+        VITE_SOCKET_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+
+volumes:
+  caddy-data:
+  caddy-config:
