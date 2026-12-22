@@ -49,6 +49,9 @@ services:
       MONGO_URI: mongodb://mongo:27017/VoyaGo-User
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+      # Same OAuth client as the browser; used to verify Google ID tokens.
+      GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       SMTP_USER: ${SMTP_USER:-}
