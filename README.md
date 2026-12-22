@@ -23,8 +23,8 @@ flowchart LR
   subgraph Services["gRPC services"]
     AUTH["Auth Service<br/>JWT validation, refresh"]
     USER["User Service<br/>accounts, OTP, admin"]
-    RIDE["Ride Service<br/>publish, search, booking, wallet"]
-    CHAT["Chat Service<br/>messages"]
+    RIDE["Ride Service<br/>publish, geo search, booking, wallet"]
+    CHAT["Chat Service<br/>messages, inbox, read receipts"]
   end
 
   MONGO[("MongoDB<br/>one database per service")]
@@ -41,7 +41,6 @@ flowchart LR
   RIDE --> MONGO
   CHAT --> MONGO
 
-  RIDE -. "Distance Matrix" .-> GMAPS["Google Maps"]
   GW -. "orders" .-> RZP["Razorpay"]
   GW -. "uploads" .-> S3["AWS S3"]
 ```
@@ -53,7 +52,7 @@ flowchart LR
 | [VoyaGo-User-Service](../VoyaGo-User-Service) | Registration, login, OTP, profiles, admin user management | 50001 |
 | [VoyaGo-Auth-Service](../VoyaGo-Auth-Service) | Token validation and refresh | 50002 |
 | [VoyaGo-Ride-Service](../VoyaGo-Ride-Service) | Ride publishing, search, booking, wallet ledger | 50003 |
-| [VoyaGo-Chat-Service](../VoyaGo-Chat-Service) | Chat persistence (in progress) | 50004 |
+| [VoyaGo-Chat-Service](../VoyaGo-Chat-Service) | Messages, paginated history, inbox, read receipts | 50004 |
 | **VoyaGo-Infra** (this repo) | Docker Compose, shared env, cross-repo checks | |
 
 **Design notes**
@@ -62,6 +61,20 @@ flowchart LR
   another's data directly; all access goes through gRPC.
 - **gRPC contracts.** Each service owns its `.proto` file, and the gateway keeps a copy of
   each. `scripts/check-protos.sh` fails if a copy drifts from the owning service's version.
+- **Geo search runs in the database.** Rides store GeoJSON start and end points with
+  2dsphere indexes. A search is one MongoDB query: rides on that day whose start is
+  within 30 km of yours and whose end is within 30 km of your destination, ranked by
+  distance. This replaced a loop that made two paid Google Distance Matrix calls per
+  ride.
+- **Real-time chat.** Socket.IO runs at the gateway, and the Chat Service owns the data.
+  Each user has a room, so every open tab of the sender and recipient gets the message
+  once it has been saved. Nothing is broadcast to other users. Sends are acknowledged
+  (or rejected with a reason), rate limited per socket, and checked for length and
+  recipient. History is paged with a cursor; the inbox shows unread counts and senders
+  get read receipts.
+- **Retry-safe ledger.** Each wallet entry is unique per payment. When a confirmation is
+  retried, it completes a ledger that a crash left half-written, never writes it twice,
+  and doesn't send the emails again.
 - **Fail-fast configuration.** Every service validates its environment with zod at startup
   and exits with a list of what is missing. Third-party keys (Maps, Razorpay, S3, SMTP) are
   optional: the stack boots without them, and only the feature that needs a key reports
@@ -155,8 +168,8 @@ The project is being brought from prototype to production quality in phases.
 - [x] **Phase 2: Security and correctness.** One token scheme, identity taken from the
       token, payments verified on the server, atomic seat booking, hardened OTP and reset
       flow, verified Google sign-in (see [Security model](#security-model)).
-- [ ] **Phase 3: Features.** Geo-indexed ride search, booking that stays correct when
-      several passengers book at once, persistent real-time chat.
+- [x] **Phase 3: Features.** Geo-indexed ride search, retry-safe wallet ledger,
+      persistent real-time chat (rooms, acknowledgements, read receipts, typing, paging).
 - [ ] **Phase 4: Engineering quality.** Unit and integration tests (Testcontainers),
       GitHub Actions CI, structured logging with request IDs, OpenAPI docs, a deployed demo.
 - [ ] **Phase 5: Client.** Typed API layer, state cleanup, code splitting, accessibility.

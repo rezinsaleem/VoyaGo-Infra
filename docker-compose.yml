@@ -78,7 +78,6 @@ services:
       <<: *common-env
       GRPC_PORT: 50003
       MONGO_URI: mongodb://mongo:27017/VoyaGo-Ride
-      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       SMTP_USER: ${SMTP_USER:-}
