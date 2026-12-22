@@ -1,0 +1,45 @@
+name: CI
+
+# The stack spans seven repos; this checks that they still fit together.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1' # weekly, to catch drift introduced in the service repos
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    name: Protos in sync, Compose file valid
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Same sibling layout as local development: ./VoyaGo-Infra, ./VoyaGo-ApiGateway, ...
+      - uses: actions/checkout@v5
+        with:
+          path: VoyaGo-Infra
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-ApiGateway, path: VoyaGo-ApiGateway }
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-Auth-Service, path: VoyaGo-Auth-Service }
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-User-Service, path: VoyaGo-User-Service }
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-Ride-Service, path: VoyaGo-Ride-Service }
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-Chat-Service, path: VoyaGo-Chat-Service }
+      - uses: actions/checkout@v5
+        with: { repository: rezinsaleem/VoyaGo-Client, path: VoyaGo-Client }
+
+      - name: Gateway proto copies match the owning services
+        run: VoyaGo-Infra/scripts/check-protos.sh
+
+      - name: docker compose config
+        working-directory: VoyaGo-Infra
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
