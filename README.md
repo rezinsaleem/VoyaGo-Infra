@@ -67,6 +67,36 @@ flowchart LR
   optional: the stack boots without them, and only the feature that needs a key reports
   that it is not configured.
 
+## Security model
+
+- **Tokens.** The User Service issues a 15-minute access token and a 7-day refresh
+  token. They are signed with different secrets and carry a `typ` claim, so one can never
+  be used as the other. The Auth Service verifies access tokens for the gateway and
+  rotates refresh tokens. Admin tokens last 8 hours and can't be refreshed.
+- **Identity comes from the token.** The gateway attaches the verified user to the
+  request, and handlers use that instead of ids in the body or URL. A ride's driver is
+  whoever published it, only the driver can cancel it, and profile routes only accept
+  your own id.
+- **Payments are verified on the server.** The order amount is taken from the ride's
+  price. On confirmation the gateway checks the Razorpay HMAC signature, then fetches the
+  order to confirm it belongs to this ride and passenger. The client only sends
+  Razorpay's ids and signature.
+- **Booking is atomic and idempotent.** The seat check, the decrement and adding the
+  passenger happen in one MongoDB update keyed on the payment id. When ten passengers
+  race for the last seat, exactly one gets it, and a replayed payment is ignored.
+- **One-time passwords.** Codes are generated with `crypto.randomInt`, are tied to a
+  purpose (sign-up or reset), expire after 10 minutes, are single-use, and are discarded
+  after 5 wrong guesses. A verified reset code returns a single-use reset token, and the
+  password can only be changed with that token.
+- **Google sign-in.** The ID token is verified with Google (signature, audience, expiry);
+  an email sent by the client is never trusted.
+- **Less information leaked.** Login gives the same answer for an unknown email and a
+  wrong password, and forgot-password doesn't reveal whether an account exists.
+  Responses never include ID documents, and only the driver sees passengers' phone
+  numbers. Passwords, tokens and OTPs are never logged.
+- **Rate limits.** Login, OTP, reset and refresh endpoints allow 20 requests per IP per
+  15 minutes (configurable).
+
 ## Quick start
 
 Requirements: Docker with Compose v2. Clone all the repos into one folder:
@@ -122,9 +152,9 @@ The project is being brought from prototype to production quality in phases.
 
 - [x] **Phase 1: Foundation.** Typed and validated config, production builds, Dockerfiles,
       Compose stack, graceful shutdown, health check, linting, proto drift check.
-- [ ] **Phase 2: Security and correctness.** One JWT scheme (separate access and refresh
-      secrets, user identity passed to the services), Razorpay signature checks on the
-      server, ownership checks on ride actions, OTP-gated password reset.
+- [x] **Phase 2: Security and correctness.** One token scheme, identity taken from the
+      token, payments verified on the server, atomic seat booking, hardened OTP and reset
+      flow, verified Google sign-in (see [Security model](#security-model)).
 - [ ] **Phase 3: Features.** Geo-indexed ride search, booking that stays correct when
       several passengers book at once, persistent real-time chat.
 - [ ] **Phase 4: Engineering quality.** Unit and integration tests (Testcontainers),
