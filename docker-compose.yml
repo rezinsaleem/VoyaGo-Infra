@@ -1,0 +1,147 @@
+# Runs the whole VoyaGo stack locally.
+# Expects the service repos to be cloned next to this one (see README.md).
+#
+#   cp .env.example .env
+#   docker compose up --build
+#
+# Web client: http://localhost:5173    API gateway: http://localhost:5000
+
+name: voyago
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  # Containers run the production build; NODE_ENV=development (the default here)
+  # keeps local conveniences such as printing OTP emails when SMTP is not set.
+  environment: &common-env
+    NODE_ENV: ${NODE_ENV:-development}
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-service:
+    <<: *service-defaults
+    build: ../VoyaGo-User-Service
+    environment:
+      <<: *common-env
+      GRPC_PORT: 50001
+      MONGO_URI: mongodb://mongo:27017/VoyaGo-User
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  auth-service:
+    <<: *service-defaults
+    build: ../VoyaGo-Auth-Service
+    environment:
+      <<: *common-env
+      GRPC_PORT: 50002
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+
+  ride-service:
+    <<: *service-defaults
+    build: ../VoyaGo-Ride-Service
+    environment:
+      <<: *common-env
+      GRPC_PORT: 50003
+      MONGO_URI: mongodb://mongo:27017/VoyaGo-Ride
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  chat-service:
+    <<: *service-defaults
+    build: ../VoyaGo-Chat-Service
+    environment:
+      <<: *common-env
+      GRPC_PORT: 50004
+      MONGO_URI: mongodb://mongo:27017/VoyaGo-Chat
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  gateway:
+    <<: *service-defaults
+    build: ../VoyaGo-ApiGateway
+    ports:
+      - "5000:5000"
+    environment:
+      <<: *common-env
+      PORT: 5000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      USER_SERVICE_ADDR: user-service:50001
+      AUTH_SERVICE_ADDR: auth-service:50002
+      RIDE_SERVICE_ADDR: ride-service:50003
+      CHAT_SERVICE_ADDR: chat-service:50004
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      AWS_S3_REGION: ${AWS_S3_REGION:-}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    depends_on:
+      - user-service
+      - auth-service
+      - ride-service
+      - chat-service
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  client:
+    restart: unless-stopped
+    build:
+      context: ../VoyaGo-Client
+      args:
+        # Inlined into the bundle at build time; these URLs are what the browser calls.
+        VITE_BASE_URL: ${PUBLIC_API_URL:-http://localhost:5000}/api
+        VITE_SOCKET_BASE_URL: ${PUBLIC_API_URL:-http://localhost:5000}
+        VITE_GOOGLE_API: ${VITE_GOOGLE_API:-}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+        VITE_AWS_S3_REGION: ${AWS_S3_REGION:-}
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+
+volumes:
+  mongo-data:
