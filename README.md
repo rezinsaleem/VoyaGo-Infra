@@ -9,6 +9,10 @@ verify user IDs and moderate users and rides.
 It is built as a set of TypeScript microservices behind an API gateway. The services talk
 to each other over gRPC, and the browser talks to the gateway over REST and Socket.IO.
 
+![Searching Kannur to Kochi, picking a ride and opening the booking page](https://github.com/rezinsaleem/VoyaGo-Client/raw/main/docs/screenshots/demo.gif)
+
+More screenshots, desktop and phone, are in the [client README](https://github.com/rezinsaleem/VoyaGo-Client#readme).
+
 This repository holds what ties the services together: the Docker Compose stack, shared
 configuration, and cross-repo checks.
 
@@ -230,5 +234,8 @@ The project is being brought from prototype to production quality in phases.
       state, persisted publish-ride draft, lazy routes (entry bundle 698 kB to ~130 kB
       gzipped), accessible address combobox on Places API (New), Vite 7 and React Router 7
       with a clean `npm audit`, Vitest suite.
+- [x] **Redesign.** Every screen redrawn in one visual system with scroll motion that
+      respects reduced-motion settings, documented in the client's DESIGN.md; place search
+      works without a Maps key.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [ ] **Ride editing.** An UpdateRide endpoint, so drivers can change a published ride.
