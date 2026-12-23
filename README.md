@@ -49,7 +49,7 @@ flowchart LR
 
 | Repository | Role | Port |
 |---|---|---|
-| [VoyaGo-Client](../VoyaGo-Client) | React SPA (Vite, Tailwind, Redux Toolkit, Google Maps) | 5173 |
+| [VoyaGo-Client](../VoyaGo-Client) | React SPA (Vite, Tailwind, Redux Toolkit, React Router, Google Maps) | 5173 |
 | [VoyaGo-ApiGateway](../VoyaGo-ApiGateway) | REST and WebSocket entry point; auth checks, uploads, payments | 5000 |
 | [VoyaGo-User-Service](../VoyaGo-User-Service) | Registration, login, OTP, profiles, admin user management | 50001 |
 | [VoyaGo-Auth-Service](../VoyaGo-Auth-Service) | Token validation and refresh | 50002 |
@@ -134,7 +134,7 @@ flowchart LR
 ## Testing and CI
 
 Every backend repo runs the same CI on GitHub Actions: type check, lint, format check,
-tests, build, and a Docker image build (the client: lint, type check, build, image). Integration tests run against real MongoDB and Redis
+tests, build, and a Docker image build (the client: format check, lint, type check, tests, build, image). Integration tests run against real MongoDB and Redis
 service containers, not mocks, because the properties that matter most are database
 behaviour:
 
@@ -226,5 +226,9 @@ The project is being brought from prototype to production quality in phases.
 - [x] **Phase 4: Engineering quality.** Unit and integration tests against real
       MongoDB and Redis, GitHub Actions CI in every repo, structured logging with request
       tracing across services, OpenAPI docs, production Compose setup and deployment guide.
+- [x] **Phase 5: Client.** Typed API layer with single-flight token refresh, pure session
+      state, persisted publish-ride draft, lazy routes (entry bundle 698 kB to ~130 kB
+      gzipped), accessible address combobox on Places API (New), Vite 7 and React Router 7
+      with a clean `npm audit`, Vitest suite.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-- [ ] **Phase 5: Client.** Typed API layer, state cleanup, code splitting, accessibility.
+- [ ] **Ride editing.** An UpdateRide endpoint, so drivers can change a published ride.
