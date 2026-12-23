@@ -237,5 +237,8 @@ The project is being brought from prototype to production quality in phases.
 - [x] **Redesign.** Every screen redrawn in one visual system with scroll motion that
       respects reduced-motion settings, documented in the client's DESIGN.md; place search
       works without a Maps key.
+- [x] **Ride history.** `GetUserRides` RPC and `GET /api/ride/my-rides`: rides a user
+      drives or booked, newest first, from two indexes; passengers see seat counts, never
+      other passengers. A Trips tab in the profile, and any past ride opens its plan.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [ ] **Ride editing.** An UpdateRide endpoint, so drivers can change a published ride.
