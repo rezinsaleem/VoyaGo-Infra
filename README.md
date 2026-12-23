@@ -241,4 +241,8 @@ The project is being brought from prototype to production quality in phases.
       drives or booked, newest first, from two indexes; passengers see seat counts, never
       other passengers. A Trips tab in the profile, and any past ride opens its plan.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-- [ ] **Ride editing.** An UpdateRide endpoint, so drivers can change a published ride.
+- [x] **Ride editing.** `UpdateRide` RPC and `PUT /api/ride/updateRide/:id`: drivers change
+      the day, time, seats, price, car or note. Once anyone has booked, the price and day
+      are fixed and seats can't drop below those booked; the write only lands if the
+      booking count is unchanged, so a seat booked mid-edit can't be lost. Same-day
+      schedule clashes are checked as real intervals with a two-hour gap.
