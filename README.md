@@ -109,6 +109,11 @@ flowchart LR
   refunded, so a worker that dies between refunding and recording never refunds twice.
   The booking's ledger entries are reversed under a separate idempotency key, and
   failed refunds are retried every five minutes, up to five times.
+- **Passengers can cancel, on clear terms.** Until 24 hours before departure (Indian
+  time) every paid seat is refunded in full through the same refund path; after that
+  the passenger can still cancel, without a refund. The seats go back on sale in one
+  write that only applies if the passenger still holds exactly the seats that were
+  read, and a cancelled booking's payment can never book a seat again.
 - **One-time passwords.** Codes are generated with `crypto.randomInt`, are tied to a
   purpose (sign-up or reset), expire after 10 minutes, are single-use, and are discarded
   after 5 wrong guesses. A verified reset code returns a single-use reset token, and the
@@ -249,6 +254,8 @@ The project is being brought from prototype to production quality in phases.
 - [x] **Cancellation refunds.** A driver's cancellation refunds every paid seat through
       Razorpay, reverses the ledger, emails the passenger and shows the refund in their
       Trips; see [Security model](#security-model).
+- [x] **Passenger cancellation.** Cancel a booking from Trips: full refund until 24
+      hours before departure, seat back on sale either way.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [x] **Ride editing.** `UpdateRide` RPC and `PUT /api/ride/updateRide/:id`: drivers change
       the day, time, seats, price, car or note. Once anyone has booked, the price and day
