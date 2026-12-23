@@ -256,6 +256,9 @@ The project is being brought from prototype to production quality in phases.
       Trips; see [Security model](#security-model).
 - [x] **Passenger cancellation.** Cancel a booking from Trips: full refund until 24
       hours before departure, seat back on sale either way.
+- [x] **Change emails.** The driver is emailed when a passenger cancels (seats freed,
+      refunded or not); booked passengers are emailed when the driver changes the time,
+      car or note.
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [x] **Ride editing.** `UpdateRide` RPC and `PUT /api/ride/updateRide/:id`: drivers change
       the day, time, seats, price, car or note. Once anyone has booked, the price and day
