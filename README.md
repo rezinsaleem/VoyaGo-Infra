@@ -103,6 +103,12 @@ flowchart LR
 - **Booking is atomic and idempotent.** The seat check, the decrement and adding the
   passenger happen in one MongoDB update keyed on the payment id. When ten passengers
   race for the last seat, exactly one gets it, and a replayed payment is ignored.
+- **Cancelling refunds every paid seat, exactly once.** The write that cancels a ride
+  also marks each paid seat's refund as pending, so none can be forgotten. One worker at
+  a time claims a seat; the amount comes from Razorpay's own record of what is already
+  refunded, so a worker that dies between refunding and recording never refunds twice.
+  The booking's ledger entries are reversed under a separate idempotency key, and
+  failed refunds are retried every five minutes, up to five times.
 - **One-time passwords.** Codes are generated with `crypto.randomInt`, are tied to a
   purpose (sign-up or reset), expire after 10 minutes, are single-use, and are discarded
   after 5 wrong guesses. A verified reset code returns a single-use reset token, and the
@@ -240,6 +246,9 @@ The project is being brought from prototype to production quality in phases.
 - [x] **Ride history.** `GetUserRides` RPC and `GET /api/ride/my-rides`: rides a user
       drives or booked, newest first, from two indexes; passengers see seat counts, never
       other passengers. A Trips tab in the profile, and any past ride opens its plan.
+- [x] **Cancellation refunds.** A driver's cancellation refunds every paid seat through
+      Razorpay, reverses the ledger, emails the passenger and shows the refund in their
+      Trips; see [Security model](#security-model).
 - [ ] **Live demo.** Deploy following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - [x] **Ride editing.** `UpdateRide` RPC and `PUT /api/ride/updateRide/:id`: drivers change
       the day, time, seats, price, car or note. Once anyone has booked, the price and day
